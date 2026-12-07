@@ -21,8 +21,11 @@ def _array(stride: int, kind: int, data: bytes, count: int) -> bytes:
     return struct.pack("<IIII", stride, kind, 2, count) + data
 
 
-def square_face(z: float = 0.0) -> bytes:
-    """A unit square in the XY plane stored as one 4-vertex triangle strip, normal +Z."""
+def square_face(z: float = 0.0, flags: bytes | None = None) -> bytes:
+    """A unit square in the XY plane stored as one 4-vertex triangle strip, normal +Z.
+
+    ``flags`` is the per-token flag block (all zeros on flat faces, but curved faces
+    saved by SOLIDWORKS can set some of them)."""
     verts = np.array([[0, 0, z], [1, 0, z], [0, 1, z], [1, 1, z]], dtype="<f4")
     normals = np.tile(np.array([0, 0, 1], dtype="<f4"), (4, 1))
     lengths = np.array([4], dtype="<u4")
@@ -33,7 +36,8 @@ def square_face(z: float = 0.0) -> bytes:
     out += _array(12, 100, normals.tobytes(), 4)
     out += _array(4, 8, tokens.tobytes(), len(tokens))
     out += _array(4, 8, token_lengths.tobytes(), 1)
-    out += _array(1, 8, bytes(len(tokens)), len(tokens))
+    flags = bytes(len(tokens)) if flags is None else flags
+    out += _array(1, 8, flags, len(flags))
     lo, hi = np.array([0, 0, z], float), np.array([1, 1, z], float)
     center = (lo + hi) / 2
     out += b"\x00" * 12 + struct.pack("<ddd", *center) + struct.pack("<ddd", *hi) + struct.pack("<ddd", *lo)

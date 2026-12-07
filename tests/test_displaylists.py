@@ -29,6 +29,18 @@ def test_multiple_faces_are_merged_with_offset_indices(tmp_path):
     assert mesh.summary()["size_m"] == [1.0, 1.0, 2.0]
 
 
+def test_nonzero_token_flags_are_accepted():
+    # Curved faces (e.g. the lobes of a heart-shaped extrusion) set some flag bytes.
+    mesh = parse_display_lists(square_face(flags=bytes([1, 1, 0, 0, 4, 0])))
+    assert mesh.faces == 1 and not mesh.rejected
+    assert mesh.triangles.tolist() == [[0, 1, 2], [2, 1, 3]]
+
+
+def test_wrong_flag_count_is_rejected():
+    with pytest.raises(ValueError):
+        parse_display_lists(square_face(flags=bytes(5)))
+
+
 def test_bad_bounds_are_rejected():
     face = bytearray(square_face())
     face[-25] ^= 0xFF  # corrupt the high byte of the stored lower bound (y)

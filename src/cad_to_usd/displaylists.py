@@ -83,11 +83,14 @@ def _parse_face(buf: bytes, offset: int):
     tokens = np.frombuffer(buf, "<u4", n_tok, st)
     st, end, n_tok_len = _array(buf, end, 4, 8)
     token_lengths = np.frombuffer(buf, "<u4", n_tok_len, st)
-    st, end, n_pad = _array(buf, end, 1, 8)
+    # One flag byte per token. Flat faces store all zeros; curved faces can set a
+    # few flags near strip boundaries. The geometry does not depend on them, so
+    # only the length is checked.
+    _, end, n_flags = _array(buf, end, 1, 8)
 
     if n_strips == 0 or np.any(lengths < 3) or int(lengths.sum()) != n_vert:
         raise ValueError("strip lengths do not partition the vertices")
-    if n_vert != n_norm or n_strips != n_tok_len or n_tok != n_pad:
+    if n_vert != n_norm or n_strips != n_tok_len or n_tok != n_flags:
         raise ValueError("array lengths disagree")
     if np.any(token_lengths != 2 * lengths - 2) or int(token_lengths.sum()) != n_tok:
         raise ValueError("edge token lengths disagree")
@@ -95,8 +98,6 @@ def _parse_face(buf: bytes, offset: int):
         raise ValueError("non-finite geometry")
     if np.max(np.abs(np.linalg.norm(normals, axis=1) - 1)) > 1e-3:
         raise ValueError("normals are not unit length")
-    if np.any(np.frombuffer(buf, "u1", n_pad, st)):
-        raise ValueError("unexpected non-zero padding block")
     if end + 92 > len(buf):
         raise ValueError("missing stored bounds")
     center = np.array(struct.unpack_from("<ddd", buf, end + 12))
